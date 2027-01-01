@@ -24,9 +24,13 @@ input,select,textarea{width:100%;min-height:48px;padding:8px 12px;border:1px sol
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-header{background:var(--or);color:#1c1915;padding-block:22px}
-header .in{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
-#sum b{font-size:24px}#sum{display:flex;gap:22px;font-size:14px}
+header{background:var(--or);color:#1c1915;padding-block:14px}
+header .in{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between}
+header h1{display:flex;align-items:center;gap:12px;font-size:clamp(24px,3vw,30px)}header img{width:46px;height:46px;border-radius:10px;border:2px solid #fff;flex:none}
+#sum{display:flex;align-items:center;gap:20px;font-size:15px;line-height:1.2}#sum:empty{display:none}
+#sum>*+*{border-left:1px solid #1c191566;padding-left:20px}
+#sum div{display:flex;align-items:baseline;gap:8px;white-space:nowrap}#sum b{font-size:30px;line-height:1}#sum small{font-size:16px;margin-left:2px}
+@media(max-width:600px){#sum{width:100%;flex-wrap:wrap;gap:8px 12px;border-top:1px solid #1c191566;padding-top:10px}#sum>*+*{padding-left:12px}#sum b{font-size:24px}#sum small{font-size:14px}#sum div{gap:6px}}
 #msg{background:var(--soft);padding-block:12px;border-bottom:1px solid var(--line)}
 main{padding-block:20px 60px}
 #list{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-top:16px}
@@ -38,7 +42,7 @@ main{padding-block:20px 60px}
 #list h3{grid-column:1/-1;margin-top:10px}
 .card b{display:block;font-size:19px;line-height:1.3}.card span:not(.no){display:block;font-size:14px}
 </style>
-<header><div class="in"><h1>農機整備ノート</h1><div id="sum"></div></div></header>
+<header><div class="in"><h1><img src="icon-192.png" alt="">農機整備ノート</h1><div id="sum"></div></div></header>
 <div id="login" class="in" hidden style="padding-block:40px;text-align:center"><p id="loginMsg" style="margin-bottom:16px">記録を見るには、Googleアカウントでログインしてください。</p><button class="go" id="loginB">Googleでログイン</button></div>
 <div id="msg" role="status"><p class="in">記録を読み込んでいます…</p></div>
 <main class="in">
@@ -133,7 +137,7 @@ function draw(){
   if(!gotM||!gotR)return;
   number();
   const y=today().slice(0,4),yr=R.filter(r=>String(r.date).startsWith(y));
-  $('sum').innerHTML=`<div>${y}年の整備<br><b>${yr.length}回</b></div><div>${y}年の費用<br><b>${yen(yr.reduce((a,r)=>a+total(r),0))}</b></div>`;
+  $('sum').innerHTML=`<span>${y}年</span><div>整備<b>${yr.length}<small>回</small></b></div><div>費用<b>${yr.reduce((a,r)=>a+total(r),0).toLocaleString('ja-JP')}<small>円</small></b></div>`;
   const m=M.find(x=>x.id===cur);
   $('vList').hidden=!!m;$('vOne').hidden=!m;
   m?one(m):list();
