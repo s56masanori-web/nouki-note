@@ -83,7 +83,7 @@ fieldset{border:0;padding:0;margin:0}
 <dialog id="dM" aria-labelledby="mT"><form id="fM" novalidate>
 <h2 id="mT"></h2>
 <div class="two"><label><span>番号</span><input id="mNo" inputmode="numeric"></label><label><span>製造年</span><input id="mYear" inputmode="numeric" placeholder="例 2015"></label></div>
-<div class="two"><label><span>機材の種類</span><select id="mKind"><option>トラクター</option><option>ローダー</option><option>農機具</option></select></label><label><span>メーカー</span><input id="mMaker"></label><label><span>製品名・型式</span><input id="mName"></label></div>
+<div class="two"><label><span>機材の種類</span><select id="mKind"><option>トラクター</option><option>ローダー</option><option>車両</option><option>農機具</option></select></label><label><span>メーカー</span><input id="mMaker"></label><label><span>製品名・型式</span><input id="mName"></label></div>
 <div><label><span>保管場所</span><select id="mPlaceS"></select></label><input id="mPlace" placeholder="保管場所の名前を入力" aria-label="その他の保管場所" style="margin-top:8px" hidden></div>
 <fieldset><legend>オイルの規定量と種類</legend><div id="specL"></div><button type="button" id="addS">オイルを追加</button></fieldset>
 <label><span>メモ</span><textarea id="mNote" rows="2"></textarea></label>
@@ -108,7 +108,7 @@ const recs=id=>R.filter(r=>r.machineId===id).sort((a,b)=>String(b.date).localeCo
 const say=t=>{$('msg').hidden=!t;$('msg').firstElementChild.textContent=t||''};
 const title=m=>[m.maker,m.name].filter(Boolean).join(' ');
 
-const KINDS=['トラクター','ローダー','農機具'];let tab='トラクター';
+const KINDS=['トラクター','ローダー','車両','農機具'];let tab='トラクター';
 const kindOf=m=>m.kind||'トラクター';
 // トラクターの定期整備は5月〜翌年4月を1期とし、4月の農繁期前に済んだかを見る
 const season=()=>{const [y,m]=today().split('-').map(Number);return m>=5?y+1:y};
