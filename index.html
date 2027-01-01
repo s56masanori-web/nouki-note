@@ -34,6 +34,8 @@ main{padding-block:20px 60px}
 .no{background:var(--or);color:#1c1915;font-size:30px;font-weight:900;height:72px;display:grid;place-items:center;border-radius:5px}
 #prog{margin-top:16px}#prog b{font-size:22px}#bar{height:12px;border-radius:6px;background:var(--line);margin-top:6px;overflow:hidden}#bar i{display:block;height:100%;background:var(--or)}
 .st{font-weight:700}.todo{color:var(--red)}
+.no{font-size:25px}.no[data-g=L]{background:#f2c230}.no[data-g=C]{background:#2f6fb0;color:#fff}.no[data-g="耕"]{background:#7a4a21;color:#fff}.no[data-g="播"]{background:#7b4fa0;color:#fff}.no[data-g="草"]{background:#2f7d3b;color:#fff}.no[data-g="他"]{background:#6b655c;color:#fff}
+#list h3{grid-column:1/-1;margin-top:10px}
 .card b{display:block;font-size:19px;line-height:1.3}.card span:not(.no){display:block;font-size:14px}
 </style>
 <header><div class="in"><h1>農機整備ノート</h1><div id="sum"></div></div></header>
@@ -82,8 +84,8 @@ fieldset{border:0;padding:0;margin:0}
 </form></dialog>
 <dialog id="dM" aria-labelledby="mT"><form id="fM" novalidate>
 <h2 id="mT"></h2>
-<div class="two"><label><span>番号</span><input id="mNo" inputmode="numeric"></label><label><span>製造年</span><input id="mYear" inputmode="numeric" placeholder="例 2015"></label></div>
-<div class="two"><label><span>機材の種類</span><select id="mKind"><option>トラクター</option><option>ローダー</option><option>車両</option><option>農機具</option></select></label><label><span>メーカー</span><input id="mMaker"></label><label><span>製品名・型式</span><input id="mName"></label></div>
+<div class="two"><label><span id="mNoL">番号</span><input id="mNo" inputmode="numeric"></label><label><span>製造年</span><input id="mYear" inputmode="numeric" placeholder="例 2015"></label></div>
+<div class="two"><label><span>機材の種類</span><select id="mKind"></select></label><label><span>メーカー</span><input id="mMaker"></label><label><span>製品名・型式</span><input id="mName"></label></div>
 <div><label><span>保管場所</span><select id="mPlaceS"></select></label><input id="mPlace" placeholder="保管場所の名前を入力" aria-label="その他の保管場所" style="margin-top:8px" hidden></div>
 <fieldset><legend>オイルの規定量と種類</legend><div id="specL"></div><button type="button" id="addS">オイルを追加</button></fieldset>
 <label><span>メモ</span><textarea id="mNote" rows="2"></textarea></label>
@@ -109,13 +111,27 @@ const say=t=>{$('msg').hidden=!t;$('msg').firstElementChild.textContent=t||''};
 const title=m=>[m.maker,m.name].filter(Boolean).join(' ');
 
 const KINDS=['トラクター','ローダー','車両','農機具'];let tab='トラクター';
+// 記号: トラクターT・ローダーL・車両C、農機具は作業ごとに 耕・播・草・他
+const GR={T:['トラクター','トラクター'],L:['ローダー','ローダー'],C:['車両','車両'],'耕':['農機具','耕す・整地'],'播':['農機具','播種・散布'],'草':['農機具','牧草の収穫'],'他':['農機具','その他の農機具']},GK=Object.keys(GR);
+// 記号を付ける前に登録した機材の番号（一度保存すると機材の側に残る）
+const FIRST={m1:1,m2:2,m3:3,m4:4,add8:5,m5:1,m6:2,add14:1,add15:2,add11:1,add12:2,add10:3,add18:4,add7:5,add19:1,add13:2,add22:3,add9:1,add20:2,add21:3,add17:4,add23:5,add16:6};
 const kindOf=m=>m.kind||'トラクター';
+const grp=m=>{const k=kindOf(m),n=m.name||'';if(k!=='農機具')return GK.find(g=>GR[g][0]===k)||'他';
+  return GR[m.work]?m.work:/モア|テッダ|レーキ|ベーラ|ラッピング/.test(n)?'草':/シーダ|キャスタ|スプレ/.test(n)?'播':/ロータリ|プラ|ソイラ|カルチ|ローラ|ハロー/.test(n)?'耕':'他'};
+let SEQ={};
+const number=()=>{SEQ={};const top={},late=[];
+  for(const m of M){const n=m.seq??FIRST[m.id];if(n==null)late.push(m);else{SEQ[m.id]=n;const g=grp(m);top[g]=Math.max(top[g]||0,n)}}
+  late.sort((a,b)=>(a.no??999)-(b.no??999)||a.id.localeCompare(b.id)).forEach(m=>{const g=grp(m);SEQ[m.id]=top[g]=(top[g]||0)+1})};
+const code=m=>grp(m)+SEQ[m.id];
+const nextNo=g=>Math.max(0,...M.filter(m=>grp(m)===g).map(m=>SEQ[m.id]))+1;
+const badge=m=>`<span class="no" data-g="${grp(m)}">${esc(code(m))}</span>`;
 // トラクターの定期整備は5月〜翌年4月を1期とし、4月の農繁期前に済んだかを見る
 const season=()=>{const [y,m]=today().split('-').map(Number);return m>=5?y+1:y};
 const done=m=>{const y=season();return recs(m.id).find(r=>(r.kind||'定期整備')==='定期整備'&&r.date>=`${y-1}-05-01`&&r.date<=`${y}-04-30`)};
 const status=m=>{if(kindOf(m)!=='トラクター')return'';const r=done(m);return `<span class="st ${r?'':'todo'}">${r?`${season()}年春の定期整備 済（${+r.date.slice(5,7)}/${+r.date.slice(8)}）`:`${season()}年春の定期整備 まだ`}</span>`};
 function draw(){
   if(!gotM||!gotR)return;
+  number();
   const y=today().slice(0,4),yr=R.filter(r=>String(r.date).startsWith(y));
   $('sum').innerHTML=`<div>${y}年の整備<br><b>${yr.length}回</b></div><div>${y}年の費用<br><b>${yen(yr.reduce((a,r)=>a+total(r),0))}</b></div>`;
   const m=M.find(x=>x.id===cur);
@@ -123,18 +139,19 @@ function draw(){
   m?one(m):list();
 }
 function list(){
-  const q=$('q').value.trim().toLowerCase();
+  const q=$('q').value.normalize('NFKC').trim().toLowerCase();
   $('tabs').innerHTML=[...KINDS.filter(k=>k==='トラクター'||k===tab||M.some(m=>kindOf(m)===k)),'すべて'].map(k=>`<button type="button" aria-pressed="${k===tab}">${k}</button>`).join('');
   const t=M.filter(m=>kindOf(m)==='トラクター'),n=t.filter(done).length;
   $('prog').hidden=tab!=='トラクター'||!!q||!t.length;
   $('prog').innerHTML=`${season()}年春の定期整備（4月の農繁期前まで）<br><b>${t.length}台中 ${n}台 済${n<t.length?`・残り${t.length-n}台`:''}</b><div id="bar"><i style="width:${t.length?n/t.length*100:0}%"></i></div>`;
-  const a=M.filter(m=>(q||tab==='すべて'||kindOf(m)===tab)&&(title(m)+' '+(m.place||'')).toLowerCase().includes(q)).sort((a,b)=>(a.no??999)-(b.no??999));
-  $('list').innerHTML=a.map(m=>{const r=recs(m.id)[0];return `<button class="card" data-m="${esc(m.id)}"><span class="no">${esc(m.no??'–')}</span><span><b>${esc(title(m))}</b><span>保管: ${esc(m.place||'未登録')}</span>${status(m)}<span>${r?'前回 '+esc(day(r.date)):'整備記録はまだありません'}</span></span></button>`}).join('')||`<p>${M.length?'見つかりませんでした。':'「機材を追加」から、最初の1台を登録してください。'}</p>`;
+  const a=M.filter(m=>(q||tab==='すべて'||kindOf(m)===tab)&&(title(m)+' '+(m.place||'')+' '+code(m)+' '+GR[grp(m)].join(' ')).normalize('NFKC').toLowerCase().includes(q)).sort((a,b)=>GK.indexOf(grp(a))-GK.indexOf(grp(b))||SEQ[a.id]-SEQ[b.id]);
+  const heads=q||tab==='すべて'||tab==='農機具';let was='';
+  $('list').innerHTML=a.map(m=>{const r=recs(m.id)[0];const g=grp(m),hd=heads&&g!==was?`<h3>${GR[g][1]}</h3>`:'';was=g;return hd+`<button class="card" data-m="${esc(m.id)}">${badge(m)}<span><b>${esc(title(m))}</b><span>保管: ${esc(m.place||'未登録')}</span>${status(m)}<span>${r?'前回 '+esc(day(r.date)):'整備記録はまだありません'}</span></span></button>`}).join('')||`<p>${M.length?'見つかりませんでした。':'「機材を追加」から、最初の1台を登録してください。'}</p>`;
 }
 function one(m){
   const rs=recs(m.id);
   $('vOne').innerHTML=`<div class="row"><button data-a="back">一覧へ戻る</button><button data-a="editM">機材情報を直す</button></div>
-  <div class="row"><span class="no" style="width:64px">${esc(m.no??'–')}</span><div><h2>${esc(title(m))}</h2><p>${m.year?esc(m.year)+'年製':'製造年 未登録'} ／ 保管: ${esc(m.place||'未登録')}</p>${status(m)}</div></div>
+  <div class="row"><div style="width:64px">${badge(m)}</div><div><h2>${esc(title(m))}</h2><p>${m.year?esc(m.year)+'年製':'製造年 未登録'} ／ 保管: ${esc(m.place||'未登録')}</p>${status(m)}</div></div>
   <button class="go" data-a="new" style="width:100%;min-height:60px;font-size:19px">整備を記録する</button>
   ${m.note?`<p>${esc(m.note)}</p>`:''}
   <h3>オイルの規定量</h3><div class="oils">${(m.oils||[]).map(o=>`<div>${esc(o.part)}<b>${o.amount==null?'未登録':esc(o.amount)+'ℓ'}</b>${(o.names||[]).map(n=>`<span>${esc(n)}</span>`).join('')}</div>`).join('')||'<p>未登録</p>'}</div>
@@ -150,7 +167,7 @@ const show=id=>{cur=id;arm=null;draw();scrollTo(0,0)};
 
 // 整備記録フォーム
 function openR(s){F=s;const m=M.find(x=>x.id===s.machineId)||{};
-  $('rT').textContent=title(m)+(s.id?' の記録を直す':' の整備を記録');
+  $('rT').textContent=(m.id?code(m)+' ':'')+title(m)+(s.id?' の記録を直す':' の整備を記録');
   $('rDate').value=s.date;$('rKind').value=F.kind=s.kind||'定期整備';$('rOther').value=s.other||'';$('rCost').value=s.cost??'';$('rNote').value=s.note||'';
   $('err').textContent='';$('saveR').disabled=false;
   $('oilN').innerHTML=[...new Set((m.oils||[]).flatMap(o=>o.names||[]))].map(n=>`<option value="${esc(n)}">`).join('');
@@ -181,29 +198,33 @@ $('fR').onsubmit=async e=>{e.preventDefault();
 async function save(b,er,fn,ok){er.textContent='';b.disabled=true;try{await fn();ok()}catch(x){er.textContent=x?.code==='quota_exceeded'?'保存できる量がいっぱいです。':'保存できませんでした。電波を確認して、もう一度押してください。入力は残っています。'}b.disabled=false}
 
 // 機材フォーム
-function openM(s){G=s;G.kind=kindOf(s);$('mT').textContent=s.id?'機材情報を直す':'機材を追加';
+function openM(s){G=s;$('mKind').innerHTML=GK.map(g=>`<option value="${g}">${g}　${GR[g][0]==='農機具'?'農機具・':''}${GR[g][1]}</option>`).join('');$('mNoL').textContent='番号（'+G.g+'の何番か）';$('mT').textContent=s.id?'機材情報を直す':'機材を追加';
   for(const [i,k] of MF)$(i).value=s[k]??'';$('errM').textContent='';$('delM').hidden=!s.id;$('delM').textContent='機材を削除';G.arm=false;places();specs();if(!$('dM').open)$('dM').showModal()}
-const MF=[['mKind','kind'],['mNo','no'],['mYear','year'],['mMaker','maker'],['mName','name'],['mPlace','place'],['mNote','note']];
+const MF=[['mKind','g'],['mNo','seq'],['mYear','year'],['mMaker','maker'],['mName','name'],['mPlace','place'],['mNote','note']];
 for(const [i,k] of MF)$(i).addEventListener('input',e=>{G[k]=e.target.value});
 const PLACES=['自宅倉庫','借用倉庫'];
 const places=()=>{const a=[...new Set([...PLACES,...M.map(m=>m.place),G.placeOther?'':G.place].filter(Boolean))];
   $('mPlaceS').innerHTML='<option value="">未登録</option>'+a.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')+'<option value="*">その他（入力する）</option>';
   $('mPlaceS').value=G.placeOther?'*':G.place||'';$('mPlace').hidden=!G.placeOther};
 $('mPlaceS').onchange=e=>{const o=e.target.value==='*';G.placeOther=o;G.place=o?'':e.target.value;$('mPlace').value=G.place;$('mPlace').hidden=!o;if(o)$('mPlace').focus()};
+$('mKind').addEventListener('change',()=>{const m=M.find(x=>x.id===G.id);G.seq=m&&grp(m)===G.g?SEQ[m.id]:nextNo(G.g);$('mNo').value=G.seq;$('mNoL').textContent='番号（'+G.g+'の何番か）'});
 const specs=()=>$('specL').innerHTML=G.oils.map((o,i)=>`<div class="line" data-i="${i}"><input data-k="part" value="${esc(o.part)}" placeholder="場所（例 エンジンオイル）" aria-label="オイルの場所"><input data-k="amount" inputmode="decimal" value="${esc(o.amount)}" placeholder="ℓ" aria-label="規定量（リットル）"><button type="button" aria-label="このオイルを消す">×</button><textarea data-k="names" rows="2" style="grid-column:1/-1" placeholder="オイル名（1行に1つ）" aria-label="オイル名">${esc(o.names)}</textarea></div>`).join('');
 lines($('specL'),()=>G.oils,specs);
 $('addS').onclick=()=>{G.oils.push({part:'',amount:'',names:''});specs()};
 $('fM').onsubmit=async e=>{e.preventDefault();
   if(!String(G.name||'').trim()){$('errM').textContent='製品名を入れてください。';return}
-  if([G.no,G.year,...G.oils.map(o=>o.amount)].some(bad)){$('errM').textContent='番号・製造年・量は数字で入れてください。';return}
-  const t=k=>String(G[k]??'').trim(),d={no:num(G.no),year:num(G.year),kind:t('kind')||'トラクター',maker:t('maker'),name:t('name'),place:t('place'),note:t('note'),oils:G.oils.filter(o=>o.part.trim()).map(o=>({part:o.part.trim(),amount:num(o.amount),names:o.names.split('\n').map(x=>x.trim()).filter(Boolean)}))};
+  if(!(num(G.seq)>0)){$('errM').textContent='番号を1以上の数字で入れてください。';return}
+  const same=M.find(x=>x.id!==(G.id||G.key)&&grp(x)===G.g&&SEQ[x.id]===num(G.seq));
+  if(same){$('errM').textContent=`${G.g}${num(G.seq)} は「${title(same)}」が使っています。別の番号にしてください。`;return}
+  if([G.seq,G.year,...G.oils.map(o=>o.amount)].some(bad)){$('errM').textContent='番号・製造年・量は数字で入れてください。';return}
+  const t=k=>String(G[k]??'').trim(),d={no:num(G.no),seq:num(G.seq),work:GR[G.g][0]==='農機具'?G.g:'',year:num(G.year),kind:GR[G.g][0],maker:t('maker'),name:t('name'),place:t('place'),note:t('note'),oils:G.oils.filter(o=>o.part.trim()).map(o=>({part:o.part.trim(),amount:num(o.amount),names:o.names.split('\n').map(x=>x.trim()).filter(Boolean)}))};
   G.key=G.id||G.key||db.collection('machines').doc().id;
   await save($('saveM'),$('errM'),()=>db.doc('machines/'+G.key).set(d),()=>$('dM').close())};
 $('delM').onclick=async()=>{const n=recs(G.id).length;
   if(n){$('errM').textContent=`整備記録が${n}件あるため削除できません。先に記録を削除してください。`;return}
   if(!G.arm){G.arm=true;$('delM').textContent='もう一度押すと削除';return}
   await save($('delM'),$('errM'),()=>db.doc('machines/'+G.id).delete(),()=>{$('dM').close();show(null)})};
-$('addM').onclick=()=>openM({kind:tab==='すべて'?'トラクター':tab,no:Math.max(0,...M.map(m=>m.no||0))+1,oils:[{part:'エンジンオイル',amount:'',names:''}]});
+$('addM').onclick=()=>{const g=tab==='すべて'?'T':GK.find(x=>GR[x][0]===tab);openM({g,seq:nextNo(g),oils:GR[g][0]==='農機具'?[]:[{part:'エンジンオイル',amount:'',names:''}]})};
 
 document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('dR').addEventListener('close',()=>{F=null});$('dM').addEventListener('close',()=>{G=null});
@@ -212,7 +233,7 @@ $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.textContent
 $('list').onclick=e=>{const b=e.target.closest('[data-m]');if(b)show(b.dataset.m)};
 $('vOne').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,m=M.find(x=>x.id===cur),r=R.find(x=>x.id===b.dataset.r);
   if(a==='back')show(null);
-  if(a==='editM')openM({...m,oils:(m.oils||[]).map(o=>({part:o.part||'',amount:o.amount??'',names:(o.names||[]).join('\n')}))});
+  if(a==='editM')openM({...m,g:grp(m),seq:SEQ[m.id],oils:(m.oils||[]).map(o=>({part:o.part||'',amount:o.amount??'',names:(o.names||[]).join('\n')}))});
   if(a==='new')openR({machineId:cur,date:today(),works:[],oils:[],parts:[]});
   if(a==='edit'&&r)openR({...r,works:(r.works||[]).filter(w=>WORKS.includes(w)),other:(r.works||[]).filter(w=>!WORKS.includes(w)).join('、'),oils:(r.oils||[]).map(o=>({...o,amount:o.amount??''})),parts:(r.parts||[]).map(p=>({...p,price:p.price??''}))});
   if(a==='del'&&r){if(arm!==r.id){arm=r.id;one(m);return}arm=null;b.disabled=true;try{await db.doc('records/'+r.id).delete()}catch(x){say('削除できませんでした。電波を確認してください。');one(m)}}};
