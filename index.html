@@ -129,10 +129,13 @@ const number=()=>{SEQ={};const top={},late=[];
 const code=m=>grp(m)+SEQ[m.id];
 const nextNo=g=>Math.max(0,...M.filter(m=>grp(m)===g).map(m=>SEQ[m.id]))+1;
 const badge=m=>`<span class="no" data-g="${grp(m)}">${esc(code(m))}</span>`;
-// トラクターの定期整備は5月〜翌年4月を1期とし、4月の農繁期前に済んだかを見る
-const season=()=>{const [y,m]=today().split('-').map(Number);return m>=5?y+1:y};
-const done=m=>{const y=season();return recs(m.id).find(r=>(r.kind||'定期整備')==='定期整備'&&r.date>=`${y-1}-05-01`&&r.date<=`${y}-04-30`)};
-const status=m=>{if(kindOf(m)!=='トラクター')return'';const r=done(m);return `<span class="st ${r?'':'todo'}">${r?`${season()}年春の定期整備 済（${+r.date.slice(5,7)}/${+r.date.slice(8)}）`:`${season()}年春の定期整備 まだ`}</span>`};
+// 定期整備の時期。from月から始まり、次の回が始まる前日までに定期整備の記録があれば「済」とする
+// Tは年1回（翌年の春の分）、Lは春と冬、草は準備と格納整備の年2回。byは画面に出す目安の時期で、前後にずれた整備も数える
+const PLAN={T:[{from:5,add:1,name:'春の定期整備',by:'4月の農繁期前まで'}],L:[{from:3,add:0,name:'春の定期整備',by:'4月〜5月'},{from:9,add:0,name:'冬の定期整備',by:'9月〜11月'}],'草':[{from:3,add:0,name:'準備の整備',by:'5月〜6月'},{from:8,add:0,name:'格納整備',by:'8月〜10月'}]};
+const term=g=>{const a=PLAN[g];if(!a)return null;const [y,m]=today().split('-').map(Number),i=a.findLastIndex(t=>m>=t.from),t=a.at(i),y0=i<0?y-1:y,nx=a[(a.indexOf(t)+1)%a.length],ymd=(y,m)=>`${y}-${String(m).padStart(2,'0')}-01`;
+  return{label:`${y0+t.add}年${t.name}`,by:t.by,from:ymd(y0,t.from),to:ymd(nx.from>t.from?y0:y0+1,nx.from)}};
+const done=m=>{const t=term(grp(m));return t&&recs(m.id).find(r=>(r.kind||'定期整備')==='定期整備'&&r.date>=t.from&&r.date<t.to)};
+const status=m=>{const t=term(grp(m));if(!t)return'';const r=done(m);return `<span class="st ${r?'':'todo'}">${t.label} ${r?`済（${+r.date.slice(5,7)}/${+r.date.slice(8)}）`:'まだ'}</span>`};
 function draw(){
   if(!gotM||!gotR)return;
   number();
@@ -145,9 +148,9 @@ function draw(){
 function list(){
   const q=$('q').value.normalize('NFKC').trim().toLowerCase();
   $('tabs').innerHTML=[...KINDS.filter(k=>k==='トラクター'||k===tab||M.some(m=>kindOf(m)===k)),'すべて'].map(k=>`<button type="button" aria-pressed="${k===tab}">${k}</button>`).join('');
-  const t=M.filter(m=>kindOf(m)==='トラクター'),n=t.filter(done).length;
-  $('prog').hidden=tab!=='トラクター'||!!q||!t.length;
-  $('prog').innerHTML=`${season()}年春の定期整備（4月の農繁期前まで）<br><b>${t.length}台中 ${n}台 済${n<t.length?`・残り${t.length-n}台`:''}</b><div id="bar"><i style="width:${t.length?n/t.length*100:0}%"></i></div>`;
+  const pg=GK.find(g=>PLAN[g]&&GR[g][0]===tab),p=term(pg),t=M.filter(m=>grp(m)===pg),n=t.filter(done).length;
+  $('prog').hidden=!p||!!q||!t.length;
+  if(p)$('prog').innerHTML=`${pg==='草'?'草の農機具　':''}${p.label}（${p.by}）<br><b>${t.length}台中 ${n}台 済${n<t.length?`・残り${t.length-n}台`:''}</b><div id="bar"><i style="width:${t.length?n/t.length*100:0}%"></i></div>`;
   const a=M.filter(m=>(q||tab==='すべて'||kindOf(m)===tab)&&(title(m)+' '+(m.place||'')+' '+code(m)+' '+GR[grp(m)].join(' ')).normalize('NFKC').toLowerCase().includes(q)).sort((a,b)=>GK.indexOf(grp(a))-GK.indexOf(grp(b))||SEQ[a.id]-SEQ[b.id]);
   const heads=q||tab==='すべて'||tab==='農機具';let was='';
   $('list').innerHTML=a.map(m=>{const r=recs(m.id)[0];const g=grp(m),hd=heads&&g!==was?`<h3>${GR[g][1]}</h3>`:'';was=g;return hd+`<button class="card" data-m="${esc(m.id)}">${badge(m)}<span><b>${esc(title(m))}</b><span>保管: ${esc(m.place||'未登録')}</span>${status(m)}<span>${r?'前回 '+esc(day(r.date)):'整備記録はまだありません'}</span></span></button>`}).join('')||`<p>${M.length?'見つかりませんでした。':'「機材を追加」から、最初の1台を登録してください。'}</p>`;
